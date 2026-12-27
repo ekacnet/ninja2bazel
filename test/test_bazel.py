@@ -20,6 +20,7 @@ from bazel import (
     findCommonPaths,
     globifyPath,
 )
+from cc_import_parse import parseCCImports
 
 
 class DummyTarget(BazelTarget):
@@ -27,6 +28,22 @@ class DummyTarget(BazelTarget):
 
 
 class TestBazelTarget(unittest.TestCase):
+    def test_cc_import_alias_in_deps(self):
+        for alias, expected in (
+            ("@fmt", "@fmt//:fmt"),
+            ("@jemalloc", "@jemalloc//:jemalloc"),
+            ("@fmt//:fmt", "@fmt//:fmt"),
+            ("@fmt//:fmt_header_only", "@fmt//:fmt_header_only"),
+            ("@fmt//format:fmt", "@fmt//format:fmt"),
+        ):
+            with self.subTest(alias=alias):
+                lines = ["cc_import(", 'name = "external",', f'alias = "{alias}",', ")"]
+                (dep,) = parseCCImports(lines, ".")
+                consumer = BazelTarget("cc_library", "consumer", ".")
+                consumer.addDep(dep)
+                output = consumer.asBazel({}, "")["consumer"]
+                self.assertIn(f'        "{expected}",', output)
+
     def test_as_bazel_binary(self):
         b = BazelTarget("cc_binary", "app", "src")
         b.addSrc(ExportedFile("main.cpp", "src"))

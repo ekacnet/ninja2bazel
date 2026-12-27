@@ -197,6 +197,9 @@ class BazelCCImport:
         self.alias: Optional[str] = None
 
     def setAlias(self, alias: str):
+        # Expand repository shorthand before splitting the label into location and target.
+        if re.fullmatch(r"@[^@/:]+", alias):
+            alias = f"{alias}//:{alias[1:]}"
         self.alias = alias
         module = alias.split("/")[0]
         self.location = f"{module}//"
